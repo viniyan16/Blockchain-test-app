@@ -1,0 +1,6 @@
+[
+  {"ParameterKey": "DeploymentEnv", "ParameterValue": "dev"},
+  {"ParameterKey": "HostedZoneId", "ParameterValue": "Z2P3IWUHASGUUGE"},
+  {"ParameterKey": "RecordName", "ParameterValue": "example-url.com"},
+  {"ParameterKey": "KeyPairName", "ParameterValue": "test"}
+]

@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: IAM roles for EC2 application
+
+Resources:
+
+  Ec2IamRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: app-ec2-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ec2.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      ManagedPolicyArns:
+        # CloudWatch Logs
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+        # SSM (Session Manager + Parameter Store read)
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        # ECR read access
+        - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+
+  Ec2InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: app-ec2-instance-profile
+      Roles:
+        - !Ref Ec2IamRole
+
+Outputs:
+  Ec2IamRoleName:
+    Value: !Ref Ec2IamRole
+    Export:
+      Name: Ec2IamRoleName
+
+  Ec2InstanceProfileName:
+    Value: !Ref Ec2InstanceProfile
+    Export:
+      Name: Ec2InstanceProfileName

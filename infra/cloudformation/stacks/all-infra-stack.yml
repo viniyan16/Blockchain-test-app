@@ -1,0 +1,72 @@
+Description: Main stack coordinating all nested stacks.
+
+Parameters:
+  DeploymentEnv:
+    Description: Deployment environment (staging, production) 
+    Type: String
+  HostedZoneId:
+    Type: String
+  RecordName:
+    Type: String
+  KeyPairName:
+    Type: String
+
+Resources:  
+
+  VPC:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}vpc.yaml
+      Parameters:
+        DeploymentEnv: !Ref DeploymentEnv
+
+  IAM: 
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/iam.yaml
+      Parameters:
+        DeploymentEnv: !Ref DeploymentEnv
+        
+  CloudFront:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/cloudfront.yaml
+
+  Route53:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/route53.yaml
+      Parameters:
+        DistributionDomainName: !GetAtt CloudFront.Outputs.DistributionDomainName
+        HostedZoneId: !Ref HostedZoneId
+        RecordName: !Ref RecordName
+
+  SecurityGroups:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/sec-groups.yml
+      Parameters:
+        VpcId: !GetAtt VPC.Outputs.VpcId
+
+  Alb:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/alb.yaml
+      Parameters:
+        VpcId: !GetAtt VPC.Outputs.VpcId
+        PublicSubnets: !GetAtt VPC.Outputs.PublicSubnetIds
+        AlbSecurityGroup: !GetAtt SecurityGroups.Outputs.AlbSecurityGroupId
+    
+  EC2: 
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://s3.us-east-2.amazonaws.com/{repo_name}/ec2.yaml
+      Parameters:
+        KeyPairName: !Ref KeyPairName
+        IamInstanceProfile: !GetAtt IAM.Outputs.Ec2InstanceProfileName
+
+   
+
+
+
+  

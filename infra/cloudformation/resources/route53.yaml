@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Parameters:
+  HostedZoneId:
+    Type: String
+    Description: Public Hosted Zone ID for the domain (e.g., ZXXXXXXXXXXXXXX)
+
+  RecordName:
+    Type: String
+    Default: "example-url.com"
+    Description: FQDN to create in Route53
+
+  DistributionDomainName:
+    Type: String
+    Description: CloudFront distribution domain (e.g., d3shsghnj1q7.cloudfront.net)
+
+  CloudFrontHostedZoneId:
+    Type: String
+    Default: "Z2FDAQYW2"
+    Description: Do not change. Global hosted zone ID for CloudFront aliases.
+
+Resources:
+  Route53AliasRecords:
+    Type: AWS::Route53::RecordSetGroup
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      RecordSets:
+        - Name: !Ref RecordName
+          Type: A
+          AliasTarget:
+            DNSName: !Ref DistributionDomainName
+            HostedZoneId: !Ref CloudFrontHostedZoneId
+            EvaluateTargetHealth: false
+        - Name: !Ref RecordName
+          Type: AAAA
+          AliasTarget:
+            DNSName: !Ref DistributionDomainName
+            HostedZoneId: !Ref CloudFrontHostedZoneId
+            EvaluateTargetHealth: false
+
+Outputs:
+  RecordFQDN:
+    Description: Fully-qualified domain name created
+    Value: !Ref RecordName
+  TargetDistributionDomainName:
+    Description: CloudFront distribution domain pointed by the record
+    Value: !Ref DistributionDomainName

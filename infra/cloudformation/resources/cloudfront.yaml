@@ -1,0 +1,238 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Parameters:
+  DistributionComment:
+    Type: String
+    Default: "test-distribution"
+
+
+  AlternateDomainName:
+    Type: String
+    Default: "example-url.com"
+
+  AcmCertificateArn:
+    Type: String
+    Default: "arn:aws:acm:us-east-1:30097675:certificate/1ea4eaa0-27a1-4f81-81"
+  
+  OriginDomainName:
+    Type: String
+    Description: Domínio da origem S3 
+    Default: "app-alb-123456789.us-east-2.elb.amazonaws.com"
+
+Resources:
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Ref DistributionComment
+        Enabled: true
+        PriceClass: PriceClass_All
+        Aliases:
+          - !Ref AlternateDomainName
+
+        # ---- ORIGINS ----
+        Origins:
+          - Id: S3FrontendOrigin
+            DomainName: !Ref OriginDomainName
+            S3OriginConfig:
+              # Public bucket (without OAI/OAC). For OAC, change for OriginAccessControlId.
+              OriginAccessIdentity: "" 
+
+        # ---- DEFAULT CACHE BEHAVIOR ----
+        DefaultCacheBehavior:
+          TargetOriginId: S3FrontendOrigin
+          ViewerProtocolPolicy: redirect-to-https         
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          
+        # ---- CUSTOM ERROR RESPONSES (SPA) ----
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: "/index.html"
+            ErrorCachingMinTTL: 10
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: "/index.html"
+            ErrorCachingMinTTL: 10
+
+        # ---- RESTRICTIONS ----
+        Restrictions:
+          GeoRestriction:
+            RestrictionType: none
+
+        # ---- WAF ----
+        WebACLId: !Ref "AWS::NoValue"   
+
+        # ---- VIEWER CERTIFICATE ----
+        ViewerCertificate:
+          AcmCertificateArn: !Ref AcmCertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+
+        # ---- LOGGING (OFF) ----
+        Logging:
+          Bucket: !Ref "AWS::NoValue"
+          IncludeCookies: false
+          Prefix: !Ref "AWS::NoValue"
+
+Outputs:
+  DistributionId:
+    Description: ID da CloudFront Distribution
+    Value: !Ref FrontendDistribution
+
+  DistributionDomainName:
+    Description: Domain name da distribuição
+    Value: !GetAtt FrontendDistribution.DomainName
+
+
+
+
+
+
+
+#   MyCorsResponseHeadersPolicy:
+#   Type: AWS::CloudFront::ResponseHeadersPolicy
+#   Properties:
+#     ResponseHeadersPolicyConfig:
+#       Name: cors-s3-frontend
+#       Comment: CORS para frontend do interviewer via CloudFront
+#       CorsConfig:
+#         AccessControlAllowOrigins:
+#           - https://test-interviewer.codurance.io
+#           # - http://localhost:5173   # se precisar
+#           # - http://localhost:3000   # se precisar
+#         AccessControlAllowHeaders:
+#           - "*"
+#         AccessControlAllowMethods:
+#           - GET
+#           - HEAD
+#           # - OPTIONS   # habilite se quiser que CF responda preflight
+#         AccessControlExposeHeaders:
+#           - ETag
+#           - Accept-Ranges
+#           - Content-Range
+#           - Content-Length
+#           - Content-Type
+#         AccessControlMaxAgeSec: 86400
+#         OriginOverride: true
+#         AccessControlAllowCredentials: false
+
+#   MyDistribution:
+#   Type: AWS::CloudFront::Distribution
+#   Properties:
+#     DistributionConfig:
+#       Enabled: true
+#       Origins:
+#         - Id: S3Origin
+#           DomainName: !Sub "${BucketName}.s3.amazonaws.com"
+#           S3OriginConfig: {}
+#       DefaultCacheBehavior:
+#         TargetOriginId: S3Origin
+#         ViewerProtocolPolicy: redirect-to-https
+#         CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized (exemplo)
+#         # Adiciona a Response Headers Policy aqui:
+#         ResponseHeadersPolicyId: !Ref MyCorsResponseHeadersPolicy
+#       # Se você tiver outros caminhos específicos:
+#       # CacheBehaviors:
+#       #   - PathPattern: "/candidates/*"
+#       #     TargetOriginId: S3Origin
+#       #     ViewerProtocolPolicy: redirect-to-https
+#       #     CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+#       #     ResponseHeadersPolicyId: !Ref MyCorsResponseHeadersPolicy
+
+
+# # Recomenda-se (melhor prática)
+# # Crie uma policy custom com:
+# # Allowed origins: https://test-interviewer.codurance.io
+# # Methods: GET, HEAD (e OPTIONS se tiver preflight)
+# # Allowed headers: *
+# # Expose headers: ETag, Accept-Ranges, Content-Range, Content-Length, Content-Type
+# # Max-Age: 86400
+# # Origin override: On
+# # Credentials: Off (a não ser que use cookies/credenciais)
+
+#   ApiOriginRequestPolicy:
+#     Type: AWS::CloudFront::OriginRequestPolicy
+#     Properties:
+#       OriginRequestPolicyConfig:
+#         Name: api-forward-candidate-token-v1
+#         Comment: "Forward X-Candidate-Token (+ CORS preflight headers), all query strings and cookies"
+#         HeadersConfig:
+#           HeaderBehavior: whitelist
+#           Headers:
+#             - X-Candidate-Token
+#             - Authorization
+#             - Origin
+#             - Access-Control-Request-Method
+#             - Access-Control-Request-Headers
+#         CookiesConfig:
+#           CookieBehavior: all         # ou 'none' se você não usa cookie
+#         QueryStringsConfig:
+#           QueryStringBehavior: all    # ou 'whitelist' se quiser restringir
+
+#   # Exemplo de uso no comportamento (ajuste o DistributionId conforme seu template)
+#   Distribution:
+#     Type: AWS::CloudFront::Distribution
+#     Properties:
+#       DistributionConfig:
+#         Enabled: true
+#         DefaultCacheBehavior:
+#           TargetOriginId: ApiGatewayOrigin
+#           ViewerProtocolPolicy: https-only
+#           # Managed Cache Policy: CachingDisabled
+#           CachePolicyId: 4135ea2d-6df8-46f0-bd78-0f5a475d7c28
+#           # Usa a Origin Request Policy CUSTOM acima
+#           OriginRequestPolicyId: !Ref ApiOriginRequestPolicy
+#           AllowedMethods:
+#             - GET - HEAD - OPTIONS - PUT - POST - PATCH - DELETE
+#         Origins:
+#           - Id: ApiGatewayOrigin
+#             DomainName: your-api-id.execute-api.us-east-2.amazonaws.com
+#             CustomOriginConfig:
+#               OriginProtocolPolicy: https-only
+
+
+#   Resources:
+#   Distribution:
+#     Type: AWS::CloudFront::Distribution
+#     Properties:
+#       DistributionConfig:
+#         Enabled: true
+#         DefaultRootObject: index.html
+#         Origins:
+#           - Id: FrontendS3
+#             DomainName: your-site-bucket.s3-website-us-east-1.amazonaws.com # use o *website endpoint* p/ 403/404 adequados
+#             CustomOriginConfig:
+#               OriginProtocolPolicy: http-only
+#           - Id: ApiGatewayOrigin
+#             DomainName: your-api-id.execute-api.us-east-2.amazonaws.com
+#             OriginPath: /${DeploymentEnv}     # se você usa stage no API
+#             CustomOriginConfig:
+#               OriginProtocolPolicy: https-only
+#         DefaultCacheBehavior:
+#           TargetOriginId: FrontendS3
+#           ViewerProtocolPolicy: redirect-to-https
+#           CachePolicyId: 4135ea2d-6df8-46f0-bd78-0f5a475d7c28  # CachingDisabled (managed)
+#         CacheBehaviors:
+#           - PathPattern: /api/*
+#             TargetOriginId: ApiGatewayOrigin
+#             ViewerProtocolPolicy: https-only
+#             CachePolicyId: 4135ea2d-6df8-46f0-bd78-0f5a475d7c28 # CachingDisabled
+#             OriginRequestPolicyId: !Ref ApiOriginRequestPolicy
+
+
+# Outputs:
+#   CloudFrontDistributionId:
+#     Description: ID of the existing Cloudfront distribution
+#     Value: "E2UR1BTNXV14WC"
+#     Export:
+#       Name: CloudFrontDistributionId
+
+#   CloudFrontDomainName:
+#     Description: Existing Cloudfront distribution domain
+#     Value: "d35fvkrkkt08cl.cloudfront.net"
+#     Export:
+#       Name: CloudFrontDomainName

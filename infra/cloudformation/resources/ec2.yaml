@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: EC2 Instance for application
+
+Parameters:
+  KeyPairName:
+    Type: String
+    Description: SSH Key Pair name
+  IamInstanceProfile:
+    Type: String
+
+Resources:
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.micro
+      ImageId: ami-0c02fb55956c7d316
+      IamInstanceProfile: !Ref IamInstanceProfile
+      KeyName: !Ref KeyPairName
+      SubnetId: !Select
+        - 0
+        - !Split [ ",", !ImportValue PrivateSubnetIds ]
+      SecurityGroupIds:
+        - !ImportValue Ec2SecurityGroupId
+      Tags:
+        - Key: Name
+          Value: app-ec2
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -e
+
+          yum update -y
+
+          amazon-linux-extras install docker -y
+          systemctl start docker
+          systemctl enable docker
+
+          usermod -aG docker ec2-user
+
+
+Outputs:
+  InstanceId:
+    Value: !Ref AppInstance
